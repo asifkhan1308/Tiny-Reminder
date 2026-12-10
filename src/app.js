@@ -17,6 +17,14 @@
     toast: $('toast'), template: $('item-template'),
   };
 
+  // Running inside the Android app (Capacitor)? Then use real OS notifications,
+  // which fire even when the app is closed or the phone restarts.
+  const Cap = window.Capacitor;
+  const isNative = !!(Cap && Cap.isNativePlatform && Cap.isNativePlatform());
+  const Native = isNative ? ((Cap.Plugins && Cap.Plugins.LocalNotifications) || Cap.registerPlugin('LocalNotifications')) : null;
+  const CHANNEL_ID = 'reminders';
+  let nativeSyncTimer = null;
+
   let reminders = [];
   let editingId = null;
   let dueTouched = false; // has the user picked a time themselves?
@@ -46,6 +54,92 @@
   function commit() {
     save();
     render();
+    scheduleNativeSync();
+  }
+
+  // ---------- native (Android) notifications ----------
+  function scheduleNativeSync() {
+    if (!Native) return;
+    clearTimeout(nativeSyncTimer);
+    nativeSyncTimer = setTimeout(syncNative, 150);
+  }
+
+  /** Replace every pending OS notification with the current plan. */
+  async function syncNative() {
+    if (!Native) return;
+    try {
+      const pending = await Native.getPending();
+      if (pending.notifications.length) {
+        await Native.cancel({ notifications: pending.notifications.map((n) => ({ id: n.id })) });
+      }
+      const plan = T.plannedNotifications(reminders, Date.now()).slice(0, 400); // Android caps alarms per app
+      if (!plan.length) return;
+      await Native.schedule({
+        notifications: plan.map((p) => ({
+          id: p.id,
+          title: '⏰ ' + p.text,
+          body: 'Reminder · ' + dateFmt.format(p.at),
+          channelId: CHANNEL_ID,
+          schedule: { at: new Date(p.at), allowWhileIdle: true },
+          extra: { reminderId: p.reminderId },
+        })),
+      });
+    } catch (e) {
+      console.warn('Could not schedule notifications', e);
+    }
+  }
+
+  async function initNative() {
+    if (!Native) return;
+    try {
+      await Native.createChannel({
+        id: CHANNEL_ID, name: 'Reminders', description: 'Your Tiny Reminder alerts',
+        importance: 5, visibility: 1, vibration: true,
+      });
+    } catch (e) { /* channel already exists or not supported */ }
+    // Tapping a notification opens the app; show what's due right away.
+    try { Native.addListener('localNotificationActionPerformed', () => tick()); } catch (e) { /* optional */ }
+    document.querySelector('.footer p').textContent =
+      'Saved on this phone. Reminders arrive as notifications, even when the app is closed.';
+    await updateNativeBanner();
+    syncNative();
+  }
+
+  /** Banner for missing permissions: notifications first, then on-time ("exact") alarms. */
+  async function updateNativeBanner() {
+    try {
+      const perm = await Native.checkPermissions();
+      if (perm.display !== 'granted') {
+        setBanner('Allow notifications so your reminders can reach you.', 'Allow', async () => {
+          await Native.requestPermissions();
+          await updateNativeBanner();
+          syncNative();
+        });
+        return;
+      }
+      if (Native.checkExactNotificationSetting) {
+        const exact = await Native.checkExactNotificationSetting();
+        if (exact && exact.exact_alarm && exact.exact_alarm !== 'granted') {
+          setBanner('For on-time reminders, allow "Alarms & reminders" for Tiny Reminder.', 'Open settings', async () => {
+            await Native.changeExactNotificationSetting();
+            await updateNativeBanner();
+            syncNative();
+          });
+          return;
+        }
+      }
+      els.banner.hidden = true;
+    } catch (e) {
+      els.banner.hidden = true;
+    }
+  }
+
+  let bannerAction = null;
+  function setBanner(text, buttonLabel, action) {
+    $('notify-text').textContent = text;
+    els.bannerBtn.textContent = buttonLabel;
+    bannerAction = action;
+    els.banner.hidden = false;
   }
 
   // ---------- alerts ----------
@@ -80,7 +174,7 @@
   }
 
   function systemNotify(r) {
-    if (!canNotify()) return;
+    if (isNative || !canNotify()) return;
     try {
       const n = new Notification('⏰ ' + r.text, {
         body: 'Reminder · ' + dateFmt.format(r.dueAt),
@@ -98,11 +192,20 @@
   }
 
   function updateBanner() {
+    if (isNative) { updateNativeBanner(); return; }
     const supported = 'Notification' in window && window.isSecureContext;
     els.banner.hidden = !(supported && Notification.permission === 'default');
   }
 
   function requestNotifications() {
+    if (isNative) {
+      Native.checkPermissions().then((p) => {
+        if (p.display === 'prompt' || p.display === 'prompt-with-rationale') {
+          return Native.requestPermissions().then(updateNativeBanner).then(syncNative);
+        }
+      }).catch(() => {});
+      return;
+    }
     if (!('Notification' in window) || Notification.permission !== 'default') return;
     try {
       const p = Notification.requestPermission(updateBanner);
@@ -390,7 +493,7 @@
       });
     });
 
-    els.bannerBtn.addEventListener('click', requestNotifications);
+    els.bannerBtn.addEventListener('click', () => (bannerAction ? bannerAction() : requestNotifications()));
 
     // Browsers only allow sound after the user has interacted with the page.
     ['pointerdown', 'keydown'].forEach((ev) => document.addEventListener(ev, unlockAudio, { once: true, capture: true }));
@@ -403,7 +506,11 @@
       render();
     });
 
-    document.addEventListener('visibilitychange', () => { if (!document.hidden) tick(); });
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) return;
+      tick();
+      if (isNative) updateNativeBanner(); // user may have changed permissions in Settings
+    });
 
     load();
     resetForm();
@@ -411,6 +518,7 @@
     updateBanner();
     tick();
     setInterval(tick, TICK_MS);
+    initNative();
   }
 
   init();

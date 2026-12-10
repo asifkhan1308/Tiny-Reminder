@@ -42,7 +42,12 @@ body {
   font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
 
-.app { max-width: 640px; margin: 0 auto; padding: 32px 16px 48px; }
+.app {
+  max-width: 640px; margin: 0 auto;
+  /* Respect phone notches / status bar when running as an Android app. */
+  padding: calc(32px + env(safe-area-inset-top, 0px)) calc(16px + env(safe-area-inset-right, 0px))
+           calc(48px + env(safe-area-inset-bottom, 0px)) calc(16px + env(safe-area-inset-left, 0px));
+}
 
 .app-header h1 { margin: 0; font-size: 1.9rem; letter-spacing: -.02em; }
 .tagline { margin: 4px 0 24px; color: var(--muted); }
@@ -150,7 +155,7 @@ section { margin-bottom: 28px; }
 }
 
 .toast {
-  position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%);
+  position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%);
   background: var(--text); color: var(--bg);
   padding: 10px 16px; border-radius: 10px;
   font-size: .9rem; box-shadow: var(--shadow);

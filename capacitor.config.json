@@ -1,0 +1,11 @@
+{
+  "appId": "io.github.asifkhan1308.tinyreminder",
+  "appName": "Tiny Reminder",
+  "webDir": "www",
+  "plugins": {
+    "LocalNotifications": {
+      "smallIcon": "ic_stat_reminder",
+      "iconColor": "#4F46E5"
+    }
+  }
+}

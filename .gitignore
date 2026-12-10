@@ -1,3 +1,9 @@
 node_modules/
 .DS_Store
 *.log
+www/
+# Android signing secrets — never commit these
+android/keystore.properties
+*.jks
+*.keystore
+release/
