@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Tiny Reminder — a small, fast reminder app that runs in your browser.">
+  <meta name="theme-color" content="#4f46e5">
+  <title>Tiny Reminder</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⏰</text></svg>">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main class="app">
+    <header class="app-header">
+      <h1><span aria-hidden="true">⏰</span> Tiny Reminder</h1>
+      <p class="tagline">Write it down, pick a time, get on with your day.</p>
+    </header>
+
+    <div id="notify-banner" class="banner" hidden>
+      <span id="notify-text">Turn on notifications so reminders reach you even in another tab.</span>
+      <button type="button" id="notify-btn" class="btn btn-small">Enable</button>
+    </div>
+
+    <form id="reminder-form" class="card form" novalidate>
+      <label for="text" class="label">Remind me to…</label>
+      <input id="text" name="text" type="text" maxlength="200" autocomplete="off"
+             placeholder="e.g. Call mom, take a break, submit report" required>
+
+      <div class="row">
+        <div class="field">
+          <label for="due" class="label">When</label>
+          <input id="due" name="due" type="datetime-local" required>
+        </div>
+        <div class="field">
+          <label for="repeat" class="label">Repeat</label>
+          <select id="repeat" name="repeat"></select>
+        </div>
+      </div>
+
+      <div class="presets" role="group" aria-label="Quick times" id="presets"></div>
+
+      <p id="form-error" class="error" role="alert" hidden></p>
+
+      <div class="actions">
+        <button type="submit" class="btn btn-primary" id="submit-btn">Add reminder</button>
+        <button type="button" class="btn btn-ghost" id="cancel-edit" hidden>Cancel</button>
+      </div>
+    </form>
+
+    <section aria-labelledby="due-title" id="due-section" hidden>
+      <h2 id="due-title" class="section-title due-title">Due now</h2>
+      <ul id="due-list" class="list"></ul>
+    </section>
+
+    <section aria-labelledby="upcoming-title">
+      <h2 id="upcoming-title" class="section-title">Upcoming <span id="upcoming-count" class="count"></span></h2>
+      <ul id="upcoming-list" class="list"></ul>
+      <p id="empty" class="empty">No reminders yet. Add one above. ✨</p>
+    </section>
+
+    <section aria-labelledby="done-title" id="done-section" hidden>
+      <div class="section-head">
+        <h2 id="done-title" class="section-title">Done <span id="done-count" class="count"></span></h2>
+        <button type="button" class="btn btn-ghost btn-small" id="clear-done">Clear done</button>
+      </div>
+      <ul id="done-list" class="list"></ul>
+    </section>
+
+    <footer class="footer">
+      <p>Saved only in this browser. Keep this tab open (it can be in the background) so reminders can go off.</p>
+    </footer>
+  </main>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+  <template id="item-template">
+    <li class="item">
+      <div class="item-main">
+        <p class="item-text"></p>
+        <p class="item-meta"><time class="item-when"></time> · <span class="item-rel"></span><span class="item-repeat"></span></p>
+      </div>
+      <div class="item-actions"></div>
+    </li>
+  </template>
+
+  <script src="src/reminders.js"></script>
+  <script src="src/app.js"></script>
+</body>
+</html>
