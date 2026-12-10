@@ -143,3 +143,30 @@ test('serialize / parseStored round-trip', () => {
   const list = [T.createReminder({ text: 'a', dueAt: NOW + 1, repeat: 'weekly' }, NOW)];
   assert.deepEqual(T.parseStored(T.serialize(list)), list);
 });
+
+test('hashId is stable, positive and fits a 32-bit int after *10 + k', () => {
+  assert.equal(T.hashId('abc'), T.hashId('abc'));
+  for (let i = 0; i < 1000; i++) {
+    const h = T.hashId(Math.random().toString(36));
+    assert.ok(h >= 0 && h * 10 + 9 < 2 ** 31);
+  }
+});
+
+test('plannedNotifications: one-off future, repeating multiple, skips done and past', () => {
+  const once = T.createReminder({ text: 'once', dueAt: NOW + T.HOUR }, NOW);
+  const daily = T.createReminder({ text: 'daily', dueAt: NOW + T.HOUR, repeat: 'daily' }, NOW);
+  const done = T.complete(T.createReminder({ text: 'done', dueAt: NOW + T.HOUR }, NOW), NOW);
+  const past = T.createReminder({ text: 'past', dueAt: NOW }, NOW);
+  const plan = T.plannedNotifications([once, daily, done, past], NOW, 3);
+  assert.deepEqual(plan.map((p) => p.text), ['once', 'daily', 'daily', 'daily']);
+  const d = plan.filter((p) => p.text === 'daily');
+  assert.equal(d[1].at, at(2026, 0, 15, 11, 0));
+  assert.equal(d[2].at, at(2026, 0, 16, 11, 0));
+  assert.equal(new Set(plan.map((p) => p.id)).size, plan.length);
+});
+
+test('plannedNotifications: a due repeating reminder still schedules its future times', () => {
+  const r = T.createReminder({ text: 'w', dueAt: NOW, repeat: 'weekly' }, NOW);
+  const plan = T.plannedNotifications([r], NOW + 1, 2);
+  assert.deepEqual(plan.map((p) => p.at), [at(2026, 0, 21, 10, 0)]);
+});

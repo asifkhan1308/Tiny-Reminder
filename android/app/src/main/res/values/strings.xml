@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Tiny Reminder</string>
+    <string name="title_activity_main">Tiny Reminder</string>
+    <string name="package_name">io.github.asifkhan1308.tinyreminder</string>
+    <string name="custom_url_scheme">io.github.asifkhan1308.tinyreminder</string>
+</resources>

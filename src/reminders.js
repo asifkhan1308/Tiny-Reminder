@@ -235,6 +235,32 @@
     });
   }
 
+  /** Stable positive 31-bit number for a reminder id (native notifications need integer ids). */
+  function hashId(id) {
+    let h = 0;
+    for (let i = 0; i < id.length; i++) h = (Math.imul(h, 31) + id.charCodeAt(i)) | 0;
+    return Math.abs(h) % 200000000;
+  }
+
+  /**
+   * Which OS notifications to schedule so reminders fire even when the app is closed.
+   * One-off reminders get one; repeating reminders get their next `perRepeat` times,
+   * so they keep firing for a while even if the app is never opened.
+   */
+  function plannedNotifications(list, now, perRepeat) {
+    perRepeat = perRepeat || 8;
+    const out = [];
+    list.forEach(function (r) {
+      if (r.done) return;
+      let at = r.dueAt;
+      for (let k = 0; k < (r.repeat === 'none' ? 1 : perRepeat); k++) {
+        if (k > 0) at = nextOccurrence(at, r.repeat, at);
+        if (at > now) out.push({ id: hashId(r.id) * 10 + k, reminderId: r.id, text: r.text, at: at });
+      }
+    });
+    return out;
+  }
+
   function serialize(list) {
     return JSON.stringify({ version: 1, reminders: list });
   }
@@ -248,5 +274,6 @@
     formatRelative: formatRelative, toLocalInputValue: toLocalInputValue,
     fromLocalInputValue: fromLocalInputValue, presetTime: presetTime,
     parseStored: parseStored, serialize: serialize,
+    hashId: hashId, plannedNotifications: plannedNotifications,
   };
 });
